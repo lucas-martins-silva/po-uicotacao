@@ -1,0 +1,94 @@
+.align-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.padding-table {
+  padding: 0 0.9px 0 0.8px;
+}
+
+i {
+  margin-top: 3px;
+}
+
+h1.notice{
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.buttons-footer {
+  background-color: #fff;
+  overflow: auto;
+  padding: 24px 0px !important;
+  width: 100%;
+}
+
+.font-tag-color {
+  color: #fff;
+}
+
+.tag-filter {
+  display: flex;
+  align-items: center;
+  justify-content: left;
+  margin-bottom: -43px;
+}
+
+.disabledDiv {
+  pointer-events: none;
+  opacity: 0.4;
+}
+/* ===== Aba RTC: natureza de operação + botão ===== */
+.rtc-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.rtc-header__nature {
+  flex: 1 1 320px;
+  max-width: 480px;
+}
+
+.rtc-header__action {
+  margin-left: auto;
+  /* Compensa a área de mensagem de erro que os campos PO reservam abaixo do input.
+     Ajuste fino (16px a 28px) se o botão ficar acima ou abaixo da linha do campo. */
+  margin-bottom: 24px;
+}
+
+/* ===== Aba RTC: campos de CBS, IBS UF, IBS Mun e IS =====
+   As quatro seções usam o mesmo grid, então as colunas ficam sempre alinhadas
+   entre elas, em qualquer largura de tela. */
+.rtc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 8px 0;
+}
+
+.rtc-grid > * {
+  min-width: 0;
+}
+
+/* Valor sempre na última coluna do grid, em todos os breakpoints */
+.rtc-grid__valor {
+  grid-column: -2 / -1;
+}
+
+@media (min-width: 576px) {
+  .rtc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 992px) {
+  .rtc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1400px) {
+  .rtc-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
