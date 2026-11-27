@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { forkJoin, of, Subscription } from 'rxjs';
-import { catchError, finalize } from 'rxjs/operators';
+import { catchError, finalize, switchMap } from 'rxjs/operators';
 import {
   PoI18nService,
   PoPageFilter,
@@ -148,24 +148,31 @@ export class QuotationPageComponent implements OnInit, OnDestroy {
     const quotation = this.selectedQuotation;
     this.isCalculatingRtc = true;
 
+    const request = {
+      orderId: quotation.purchaseRequisition,     // numero-ordem
+      vendorId: quotation.vendor,                 // cod-emitente
+      itemCode: quotation.item,                   // it-codigo
+      quotationSeq: quotation.seqQuotation,       // seq-cotac
+      operationNature: this.operationNature,
+      vendorPrice: Number(quotation.vendorPrice) || 0,   // preço do fornecedor como está na tela
+      taxes: this.buildRtcTaxInputs()
+    };
+
     this.subscription$.push(
       this.rtcService
-        .calculateTaxes({
-          orderId: quotation.purchaseRequisition,     // numero-ordem
-          vendorId: quotation.vendor,                 // cod-emitente
-          itemCode: quotation.item,                   // it-codigo
-          quotationSeq: quotation.seqQuotation,       // seq-cotac
-          operationNature: this.operationNature,
-          vendorPrice: Number(quotation.vendorPrice) || 0,   // preço do fornecedor como está na tela
-          taxes: this.buildRtcTaxInputs()
-        })
-        .pipe(finalize(() => (this.isCalculatingRtc = false)))
-        .subscribe({
-          next: (response) => {
+        .calculateTaxes(request)
+        .pipe(
+          // 1) tela atualiza com o cálculo; 2) mesma requisição com persist:true grava em cotacao-item-trib
+          switchMap((response) => {
             const items = response?.items ?? [];
             this.fillRtcTaxes(items);
             this.updateRtcPrice(items);
-          },
+            return this.rtcService.calculateTaxes({ ...request, persist: true });
+          }),
+          finalize(() => (this.isCalculatingRtc = false))
+        )
+        .subscribe({
+          next: () => this.poNotification.success(this.literals['rtcSaved'] ?? 'Tributos calculados e gravados.'),
           error: (error) => {
             const message = error?.error?.message ?? error?.error?.detailedMessage ?? this.literals['rtcCalculateError'];
             this.poNotification.error(message);
@@ -197,15 +204,29 @@ export class QuotationPageComponent implements OnInit, OnDestroy {
 
     this.subscription$.push(
       this.rtcService
-        .suggestRates(
-          quotation.purchaseRequisition,   // numero-ordem (a imapi017 usa o estabelecimento da ordem)
-          quotation.vendor,                // cod-emitente
-          quotation.item,                  // it-codigo
-          nature
+        .getSavedTaxes(quotation.purchaseRequisition, quotation.vendor, quotation.item, quotation.seqQuotation)
+        .pipe(
+          catchError(() => of(null)),
+          switchMap((saved) => {
+            const items = saved?.items ?? [];
+            const savedNature = items.find((i) => i.taxName === 'NATUREZA' && i.fieldCode === 'NATUREZA')?.value;
+
+            if (savedNature === nature && items.some((i) => !!this.canonicalTaxName(i.taxName))) {
+              // já existe cálculo gravado para esta natureza: preenche como após o botão Calcular
+              this.fillRtcTaxes(items);
+              this.updateRtcPrice(items);
+              return of(null);
+            }
+
+            // sem registro para esta natureza: sugere alíquotas do Relacionamento x Tributo
+            return this.rtcService.suggestRates(
+              quotation.purchaseRequisition, quotation.vendor, quotation.item, nature
+            );
+          }),
+          finalize(() => (this.isLoadingRtcRates = false))
         )
-        .pipe(finalize(() => (this.isLoadingRtcRates = false)))
         .subscribe({
-          next: (response) => this.fillRtcTaxes(response?.items ?? []),
+          next: (response) => { if (response) { this.fillRtcTaxes(response.items ?? []); } },
           error: (error) => {
             const message = error?.error?.message ?? error?.error?.detailedMessage ?? this.literals['rtcSuggestError'];
             this.poNotification.error(message);
